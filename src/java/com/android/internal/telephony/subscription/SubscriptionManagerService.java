@@ -4332,6 +4332,7 @@ public class SubscriptionManagerService extends ISub.Stub {
         checkPhoneNumberSource(source);
         subId = checkAndGetSubId(subId);
         if (subId == SubscriptionManager.INVALID_SUBSCRIPTION_ID) return "";
+        if (!canAccessPhoneNumberForSubscriber(subId)) return "";
 
         final long identity = Binder.clearCallingIdentity();
         try {
@@ -4373,6 +4374,27 @@ public class SubscriptionManagerService extends ISub.Stub {
         }
 
         throw new IllegalArgumentException("Invalid number source " + source);
+    }
+
+    private boolean canAccessPhoneNumberForSubscriber(int subId) {
+        if (!mFeatureFlags.enforceSubscriptionUserFilter()) {
+            return true;
+        }
+        SubscriptionInfoInternal subInfo = mSubscriptionDatabaseManager
+                .getSubscriptionInfoInternal(subId);
+        if (subInfo == null) {
+            return true;
+        }
+        if (isSubscriptionAssociatedWithUserInternal(subInfo,
+                BINDER_WRAPPER.getCallingUserHandle().getIdentifier())) {
+            return true;
+        }
+        try {
+            enforcePermissionAccessAllUserProfiles();
+            return true;
+        } catch (SecurityException e) {
+            return false;
+        }
     }
 
     private @NonNull String getPhoneNumberFromSourceInternal(
@@ -4454,6 +4476,7 @@ public class SubscriptionManagerService extends ISub.Stub {
 
         subId = checkAndGetSubId(subId);
         if (subId == SubscriptionManager.INVALID_SUBSCRIPTION_ID) return "";
+        if (!canAccessPhoneNumberForSubscriber(subId)) return "";
         boolean isCarrierPrivileged =
                 TelephonyPermissions.checkCarrierPrivilegeForSubId(mContext, subId);
 
@@ -4533,6 +4556,7 @@ public class SubscriptionManagerService extends ISub.Stub {
 
         subId = checkAndGetSubId(subId);
         if (subId == SubscriptionManager.INVALID_SUBSCRIPTION_ID) return "";
+        if (!canAccessPhoneNumberForSubscriber(subId)) return "";
         boolean isCarrierPrivileged =
                 TelephonyPermissions.checkCarrierPrivilegeForSubId(mContext, subId);
         final long identity = Binder.clearCallingIdentity();
